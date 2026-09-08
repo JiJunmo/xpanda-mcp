@@ -35,6 +35,18 @@ jar {
     exclude 'META-INF/*.RSA'
 }
 
+tasks.named('processTestResources') {
+    from(project(':core').file('src/test/resources/md5.abc')) {
+        into 'fixtures'
+    }
+}
+
 test {
     useJUnitPlatform()
+    dependsOn tasks.named('jar')
+    inputs.file(tasks.named('jar').flatMap { it.archiveFile })
+    doFirst {
+        systemProperty 'mcp.test.jar', tasks.named('jar').get().archiveFile.get().asFile.absolutePath
+        systemProperty 'mcp.test.java', javaLauncher.get().executablePath.asFile.absolutePath
+    }
 }

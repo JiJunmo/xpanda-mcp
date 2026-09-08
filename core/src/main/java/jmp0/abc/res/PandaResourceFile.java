@@ -42,7 +42,6 @@ public final class PandaResourceFile {
         parseLimitKeys();
         parseIdTables();
         parseDataRecord();
-        System.out.println();
     }
 
     private void parseLimitKeys() throws PandaParseException {

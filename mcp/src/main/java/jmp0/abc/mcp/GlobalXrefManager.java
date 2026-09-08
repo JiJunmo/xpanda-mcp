@@ -29,7 +29,7 @@ public class GlobalXrefManager {
 
     public synchronized void build(PandaFile pf) {
         if (isBuilt) return;
-        System.out.println("[MCP] Building global xref cache... This may take a moment.");
+        System.err.println("[MCP] Building global xref cache... This may take a moment.");
         long startTime = System.currentTimeMillis();
 
         for (IndexHeader ih : pf.getIndexHeaders()) {
@@ -86,7 +86,7 @@ public class GlobalXrefManager {
         // we can guess it might be a parent. For simplicity we'll just expose strings.
 
         isBuilt = true;
-        System.out.println("[MCP] Xref cache built in " + (System.currentTimeMillis() - startTime) + "ms.");
+        System.err.println("[MCP] Xref cache built in " + (System.currentTimeMillis() - startTime) + "ms.");
     }
 
     private void extractXrefFromParam(PandaInstructionID idParam, String sourceMethod) {
@@ -269,4 +269,3 @@ public class GlobalXrefManager {
         return matches;
     }
 }
-

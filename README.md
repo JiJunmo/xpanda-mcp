@@ -111,6 +111,18 @@
 
 ---
 
+## 开发验证
+
+运行 MCP 的 JAR 级回归测试：
+
+```bash
+./gradlew :mcp:test --console=plain
+```
+
+该任务会先构建独立 JAR，再通过标准输入输出验证工具调用、错误处理、UTF-8 编码和日志隔离。样例归档在临时目录生成，无需准备私人应用文件。
+
+工具当前行为与后续待修正项见 [MCP 回归基线](docs/mcp-regression-baseline.md)，分阶段实施方案见 [MCP 重构方案](docs/mcp-refactor-plan.md)。
+
 ## 引用与感谢
 
 - 底层核心反编译引擎源自开源项目：[xpanda](https://github.com/asmjmp0/xpanda)（作者: asmjmp0）。

@@ -16,11 +16,11 @@ public final class PandaLogger {
 
     public void logD(String tag,String content){
         if (enable)
-            System.out.printf("DEBUG [%s] [%s] %s%n",this.name,tag,content);
+            System.err.printf("DEBUG [%s] [%s] %s%n",this.name,tag,content);
     }
 
     public void logW(String tag,String content){
         if (enable)
-            System.out.printf("WARN [%s] [%s] %s%n",this.name,tag,content);
+            System.err.printf("WARN [%s] [%s] %s%n",this.name,tag,content);
     }
 }

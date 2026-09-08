@@ -68,7 +68,7 @@ final public class PandaLineNumberProgram extends Offset implements IPandaCanOut
                     break;
                 }
                 case START_LOCAL : {
-                    System.out.println("START_LOCAL not implemented yet!");
+                    System.err.println("START_LOCAL not implemented yet!");
                     break;
                 }
                 case START_LOCAL_EXTENDED : {
@@ -99,15 +99,15 @@ final public class PandaLineNumberProgram extends Offset implements IPandaCanOut
                     break;
                 }
                 case RESTART_LOCAL : {
-                    System.out.println("RESTART_LOCAL not implemented yet!");
+                    System.err.println("RESTART_LOCAL not implemented yet!");
                     break;
                 }
                 case SET_PROLOGUE_END : {
-                    System.out.println("SET_PROLOGUE_END not implemented yet!");
+                    System.err.println("SET_PROLOGUE_END not implemented yet!");
                     break;
                 }
                 case SET_EPILOGUE_BEGIN : {
-                    System.out.println("SET_EPILOGUE_BEGIN not implemented yet!");
+                    System.err.println("SET_EPILOGUE_BEGIN not implemented yet!");
                     break;
                 }
                 case SET_FILE : {

@@ -1,0 +1,16 @@
+{
+  "open_archive": ["path"],
+  "get_project_tree": [],
+  "get_manifest_info": [],
+  "get_class_source": ["className"],
+  "get_method_source": ["className", "methodName"],
+  "get_bytecode": ["className", "methodName"],
+  "search_classes": ["keyword"],
+  "get_class_info": ["className"],
+  "get_xrefs_to_class": ["className"],
+  "get_xrefs_to_method": ["className", "methodName"],
+  "get_xrefs_to_field": ["className", "fieldName"],
+  "get_inheritance_hierarchy": ["className"],
+  "search_text": ["query"],
+  "search_symbol": ["namePattern"]
+}

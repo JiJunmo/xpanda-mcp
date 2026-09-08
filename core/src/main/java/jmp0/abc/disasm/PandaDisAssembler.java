@@ -611,7 +611,7 @@ public final class PandaDisAssembler {
 
             default:
 //                throw new PandaParseException(opCode.getName() + " not recognized!");
-                System.out.println(opCode.getName() + " not recognized!");
+                System.err.println(opCode.getName() + " not recognized!");
                 return new PandaInstruction(pc,opCode,param,pandaMethod);
 
         }

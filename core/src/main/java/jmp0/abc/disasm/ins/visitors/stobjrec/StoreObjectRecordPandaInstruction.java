@@ -29,7 +29,6 @@ public abstract class StoreObjectRecordPandaInstruction extends PandaInstruction
             type = TYPE.LET;
         }else type = TYPE.LET;
         this.name = (PandaInstructionID) getParams()[1];
-        System.out.println();
     }
 
     @Override

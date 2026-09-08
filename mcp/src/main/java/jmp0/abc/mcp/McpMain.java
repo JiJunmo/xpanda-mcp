@@ -12,16 +12,25 @@ import jmp0.abc.util.HapUtils;
 import java.io.BufferedReader;
 import java.io.InputStreamReader;
 import java.io.File;
+import java.io.OutputStreamWriter;
+import java.io.PrintStream;
+import java.io.PrintWriter;
+import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Set;
 import java.util.LinkedHashSet;
 
 public class McpMain {
-    private static final Gson gson = new Gson();
+    private static final Gson gson = new GsonBuilder().serializeNulls().create();
+    // Keep protocol output separate from diagnostics and independent of the JVM default encoding.
+    private static final PrintWriter protocolOutput = new PrintWriter(
+            new OutputStreamWriter(System.out, StandardCharsets.UTF_8), true);
 
     public static void main(String[] args) {
-        try (BufferedReader reader = new BufferedReader(new InputStreamReader(System.in))) {
+        // Configure diagnostics once at process startup, including core and exception output.
+        System.setErr(new PrintStream(System.err, true, StandardCharsets.UTF_8));
+        try (BufferedReader reader = new BufferedReader(new InputStreamReader(System.in, StandardCharsets.UTF_8))) {
             String line;
             while ((line = reader.readLine()) != null) {
                 if (line.trim().isEmpty()) continue;
@@ -722,15 +731,13 @@ public class McpMain {
         response.addProperty("jsonrpc", "2.0");
         response.add("id", id);
         response.add("result", result);
-        System.out.println(gson.toJson(response));
+        protocolOutput.println(gson.toJson(response));
     }
 
     private static void sendError(JsonElement id, int code, String message, String data) {
         JsonObject response = new JsonObject();
         response.addProperty("jsonrpc", "2.0");
-        if (id != null) {
-            response.add("id", id);
-        }
+        response.add("id", id == null ? JsonNull.INSTANCE : id);
         JsonObject error = new JsonObject();
         error.addProperty("code", code);
         error.addProperty("message", message);
@@ -738,6 +745,6 @@ public class McpMain {
             error.addProperty("data", data);
         }
         response.add("error", error);
-        System.out.println(gson.toJson(response));
+        protocolOutput.println(gson.toJson(response));
     }
 }
