@@ -10,12 +10,22 @@ allprojects {
     group = 'jmp0.abc'
     version = '1.0-SNAPSHOT'
     
-    java {
-        toolchain {
-            languageVersion = JavaLanguageVersion.of(17)
+    plugins.withId('java') {
+        java {
+            toolchain {
+                languageVersion = JavaLanguageVersion.of(17)
+            }
         }
     }
     repositories {
         mavenCentral()
     }
+}
+
+tasks.register('verifyMcp') {
+    group = 'verification'
+    description = 'Portable MCP release gate: tests, schema docs, distribution and GUI/API compatibility'
+    dependsOn ':analysis:test', ':mcp:test', ':core:processControlTest',
+            ':mcp:verifyToolDocs', ':mcp:runtimeInventory', ':mcp:jar', ':mcp:installDist', ':mcp:releaseChecksums',
+            ':gui:compileJava', ':api:compileJava'
 }

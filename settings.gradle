@@ -1,2 +1,2 @@
 rootProject.name = 'pandaParser'
-include 'core', 'asm', 'gui', 'opcode_gen', 'api', 'mcp'
+include 'core', 'asm', 'gui', 'opcode_gen', 'api', 'analysis', 'mcp'

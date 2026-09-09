@@ -19,3 +19,11 @@ test {
     useJUnitPlatform()
     maxHeapSize = "4096m"
 }
+
+tasks.register('processControlTest', Test) {
+    description = 'Portable child-process lifecycle tests without private sample paths'
+    testClassesDirs = sourceSets.test.output.classesDirs
+    classpath = sourceSets.test.runtimeClasspath
+    useJUnitPlatform()
+    filter { includeTestsMatching 'jmp0.abc.util.BoundedProcessTest' }
+}

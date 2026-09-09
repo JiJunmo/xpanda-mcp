@@ -1,0 +1,24 @@
+plugins {
+    id 'java-library'
+    id 'java-test-fixtures'
+}
+
+dependencies {
+    implementation project(':core')
+    implementation "com.google.guava:guava:${rootProject.ext.guava_version}"
+    testFixturesImplementation project(':core')
+    testFixturesImplementation "com.google.guava:guava:${rootProject.ext.guava_version}"
+    testImplementation platform('org.junit:junit-bom:5.10.0')
+    testImplementation 'org.junit.jupiter:junit-jupiter'
+}
+
+tasks.named('processTestFixturesResources') {
+    from(project(':core').file('src/test/resources/md5.abc')) {
+        into 'fixtures'
+    }
+}
+
+test {
+    useJUnitPlatform()
+    systemProperty 'java.awt.headless', 'true'
+}

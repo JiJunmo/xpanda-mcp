@@ -62,6 +62,7 @@ public class DecompilerMainForm {
     private final DecompilerMainForm instance = this;
 
     public DecompilerMainForm() {
+        testJButton.addActionListener(event -> chooseAndOpenFile());
         classJTree.addMouseListener(new MouseAdapter() {
             @Override
             public void mouseClicked(MouseEvent e) {
@@ -355,8 +356,9 @@ public class DecompilerMainForm {
     }
 
     public void setClassJTreeContentWithABCFile(File file) {
-        try {
-            PandaFile pandaFile = new PandaFile(new FileInputStream(file));
+        try (FileInputStream input = new FileInputStream(file)) {
+            // Parse once through the GUI project object. The stream is closed before
+            // the project becomes visible, so a selected file can be moved or deleted.
             decompilerGUIContext.clearALL();
             PandaProjectInfo info = PandaProjectInfo.createPandaProject(file);
             if (info == null) return;
@@ -369,7 +371,18 @@ public class DecompilerMainForm {
             }
             this.buildJTreeWithClassMap();
         } catch (Exception e) {
-            JOptionPane.showMessageDialog(mainJPanel, "open file failed!");
+            JOptionPane.showMessageDialog(mainJPanel,
+                    "Open file failed: " + e.getMessage(), "xpanda", JOptionPane.ERROR_MESSAGE);
+        }
+    }
+
+    private void chooseAndOpenFile() {
+        JFileChooser chooser = new JFileChooser();
+        chooser.setDialogTitle("Open Harmony ABC file");
+        chooser.setFileFilter(new javax.swing.filechooser.FileNameExtensionFilter(
+                "Ark Bytecode (*.abc)", "abc"));
+        if (chooser.showOpenDialog(mainJPanel) == JFileChooser.APPROVE_OPTION) {
+            setClassJTreeContentWithABCFile(chooser.getSelectedFile());
         }
     }
 

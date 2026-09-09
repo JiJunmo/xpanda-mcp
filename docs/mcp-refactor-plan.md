@@ -1,6 +1,6 @@
 # MCP 重构实施方案
 
-状态：第一步已完成（2026-09-08），第二至六步待实施。第一步验收记录见 [MCP 回归基线](mcp-regression-baseline.md)。
+状态：第一至六步已完成（2026-09-09）。验收与行为变化见 [MCP 回归基线](mcp-regression-baseline.md)、[SDK 迁移记录](mcp-sdk-migration.md)、[工具契约](mcp-tool-contract.md) 和 [执行与资源控制](mcp-resource-control.md)。
 
 基线：本项目 `faff842e08574cad92f378907b5f7d4aeaa367ef`；上游 xpanda `70a8bcc5b6717bf72098e88cf899e54baa66a946`。
 
@@ -87,7 +87,9 @@ mcp/src/main/java/jmp0/abc/mcp/
 
 建议提交：`test(mcp): establish protocol and analysis regression baseline`，日志修复可单独提交。
 
-## 第二步：抽取 analysis，消除 GUI 耦合
+## 第二步：抽取 analysis，消除 GUI 耦合（已完成）
+
+完成记录：新增 `analysis` Gradle 模块和分析模型、项目工作区、引用索引、搜索/源码服务。MCP 已切换为 `mcp -> analysis -> core`，移除了 MCP 对 GUI 的编译和运行时依赖。服务层 14 个测试覆盖项目快照、加载失败保留旧项目、归档内存读取、实例隔离、串行执行、关闭清理和 DTO 不可变性；MCP JAR 17 个测试确认 Fat JAR 不包含 GUI 类及测试夹具。GUI 与 API 编译均已通过。
 
 改动：
 
@@ -107,9 +109,15 @@ mcp/src/main/java/jmp0/abc/mcp/
 - 切换项目失败后旧项目仍可查询；关闭会清理索引、缓存和本次服务拥有的临时文件。
 - 原 GUI/API 仍可编译。
 
+当前实现说明：查询结果 DTO 暂保留现有名称和方法级引用粒度；分页、稳定实体 ID、统一错误映射和并发队列上限留到第四、第五步。服务入口已串行化，但暂未提供超时和取消。
+
 建议提交：`refactor(analysis): extract workspace and query services`。
 
-## 第三步：使用官方 Java SDK 承担协议
+## 第三步：使用官方 Java SDK 承担协议（已完成）
+
+完成记录：锁定 SDK `2.0.1`，删除手写协议循环，按四组工具注册 Schema 与处理函数。通过官方客户端与独立逐行协议测试验证 14 个工具、四个协议版本、ping、输入校验、并发接收及退出。MCP 30 个测试、analysis 14 个测试全部通过，GUI/API 编译通过。修正根 Gradle 工具链的生效时机后，使用实际 Java 17 重新编译并测试。
+
+与原计划的行为差异：直接采用 SDK stdio 的非法消息断开行为，不再返回解析错误后继续读入；当前 SDK 单会话 stdio 忽略取消通知，核心任务取消仍留到第五步。相关限制及测试边界已记录在 [SDK 迁移记录](mcp-sdk-migration.md)。
 
 改动：
 
@@ -130,7 +138,11 @@ mcp/src/main/java/jmp0/abc/mcp/
 
 建议提交：`refactor(mcp): adopt official SDK and tool registry`。
 
-## 第四步：统一工具契约、分页与诊断
+## 第四步：统一工具契约、分页与诊断（已完成）
+
+完成记录：16 个工具统一结构化结果与输出 Schema，旧协议保留相同 JSON 文本。已实现列表/源码分页、项目和查询绑定游标、稳定符号 ID、名称歧义候选、指令位置引用、覆盖统计与部分失败、多 ABC 选择和项目状态/关闭。analysis 21 个测试、MCP 31 个测试通过，GUI/API 编译通过。协议、参数和边界见 [工具契约](mcp-tool-contract.md)。
+
+分页当前先生成完整结果再切页，不减少核心分析计算量；源码翻页可能重复分析。通用分页用 451 条数据验证，实际查询使用仓库样例验证完整翻页。执行预算、缓存和响应字节上限仍属于第五步。
 
 改动：
 
@@ -157,7 +169,11 @@ mcp/src/main/java/jmp0/abc/mcp/
 
 建议提交：将“结果模型与错误”“分页与工具参数”“项目生命周期”分开提交。
 
-## 第五步：有界执行、索引复用与资源释放
+## 第五步：有界执行、索引复用与资源释放（已完成）
+
+完成记录：默认 16 项有界队列、30 秒共享时间预算、SDK 已解析消息上的取消适配、非阻塞状态快照、64 MiB 不可变结果 LRU、索引构建状态和次数、64 KiB 工具结果预算，以及 Node 有界等待与进程回收。取消或超时后仍保留唯一物理工作线程，实际计算停止前不会并发重入。
+
+验收：analysis 26 个测试、MCP 34 个测试与 2 个新增核心子进程测试通过，GUI/API 编译通过。独立 Java 17 JAR 的冷/热查询、响应字节和 RSS 高水位已记录。具体配置、测量口径与限制见 [执行与资源控制](mcp-resource-control.md)。缓存预算不包括 ABC/索引和临时计算对象，无法强制中断的同步核心调用仍可能延迟实际退出与服务关闭。
 
 改动：
 
@@ -181,6 +197,8 @@ mcp/src/main/java/jmp0/abc/mcp/
 建议提交：分别实现执行控制、索引缓存和输出预算，避免一个提交同时改变所有运行时行为。
 
 ## 第六步：打包、客户端联调与发布文档
+
+已完成。新增 verifyMcp 发布门禁，生成 Fat JAR、安装分发 ZIP、SHA-256 校验文件和运行时依赖清单；增加 Linux/macOS Java 17 CI；官方 SDK 客户端和 MCP Inspector 2.5.0 网页客户端已完成独立 JAR 联调。隔离 PATH 测试确认 MCP 查询不主动启动 Node/GraalJS。后续如需强化反编译算法、跨 ABC 分析或强制中断核心调用，应另开需求。
 
 改动：
 
@@ -208,7 +226,7 @@ mcp/src/main/java/jmp0/abc/mcp/
 - 步骤 4 完成：接口契约完整，分页、诊断和生命周期可用。
 - 步骤 5–6 完成：资源行为可控，并形成经过联调的交付版本。
 
-第一步已完成，下一项实施工作是抽取 `analysis`。后续替换协议与拆分模块时，继续使用第一步建立的回归基线验证行为。
+第一至六步已完成。本轮 MCP 重构交付完毕。
 
 ## 协议与 SDK 依据
 

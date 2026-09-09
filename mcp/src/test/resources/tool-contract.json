@@ -1,5 +1,7 @@
 {
   "open_archive": ["path"],
+  "get_project_status": [],
+  "close_archive": [],
   "get_project_tree": [],
   "get_manifest_info": [],
   "get_class_source": ["className"],

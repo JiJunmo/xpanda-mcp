@@ -1,5 +1,16 @@
 plugins {
     id 'java'
+    id 'application'
+}
+
+application {
+    mainClass = 'jmp0.abc.gui.DecompilerMainForm'
+}
+
+tasks.named('distZip') {
+    archiveFileName = 'xpanda-gui-distribution.zip'
+    preserveFileTimestamps = false
+    reproducibleFileOrder = true
 }
 
 group = 'jmp0.abc.gui'

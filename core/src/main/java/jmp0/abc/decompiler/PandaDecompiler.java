@@ -68,35 +68,24 @@ public final class PandaDecompiler {
     }
 
     public String simplify(String content) {
-        Process process;
+        java.nio.file.Path input = null;
         try {
-            File tempFile = File.createTempFile("simplify",".js");
-            FileOutputStream fileOutputStream = new FileOutputStream(tempFile);
-            fileOutputStream.write(content.getBytes());
-            fileOutputStream.close();
-            ProcessBuilder processBuilder = new ProcessBuilder("node" , this.simplifyJSFile.getAbsolutePath() , tempFile.getAbsolutePath());;
-            processBuilder.redirectErrorStream(true);
-//            processBuilder.redirectOutput(ProcessBuilder.Redirect.DISCARD);
-            process = processBuilder.start();
-            new Thread(() -> {
-                try (BufferedReader reader = new BufferedReader(new InputStreamReader(process.getInputStream()))) {
-                    String line;
-                    while ((line = reader.readLine()) != null) {
-                        System.err.println(line);
-                    }
-                } catch (IOException ignore) {}
-            }).start();
-            if (process.waitFor() != 0) {
-                tempFile.delete();
-                return "";
-            }
-            FileInputStream fileInputStream = new FileInputStream(tempFile);
-            String simplyCode = new String(fileInputStream.readAllBytes());
-            fileInputStream.close();
-            tempFile.delete();
-            return simplyCode;
-        } catch (IOException | InterruptedException e) {
+            input = java.nio.file.Files.createTempFile("simplify", ".js");
+            java.nio.file.Files.writeString(input, content, java.nio.charset.StandardCharsets.UTF_8);
+            long timeout = Long.getLong("xpanda.node.timeoutMillis", 30_000L);
+            if (timeout < 1 || timeout > 3_600_000) throw new IllegalArgumentException("Invalid Node time budget");
+            int exit = jmp0.abc.util.BoundedProcess.run(new ProcessBuilder("node", simplifyJSFile.getAbsolutePath(), input.toString()),
+                    java.time.Duration.ofMillis(timeout));
+            return exit == 0 ? java.nio.file.Files.readString(input, java.nio.charset.StandardCharsets.UTF_8) : "";
+        } catch (InterruptedException error) {
+            Thread.currentThread().interrupt();
             return "";
+        } catch (IOException error) {
+            logger.logD("simplify", error.toString());
+            return "";
+        } finally {
+            if (input != null) try { java.nio.file.Files.deleteIfExists(input); }
+            catch (IOException error) { input.toFile().deleteOnExit(); }
         }
     }
 

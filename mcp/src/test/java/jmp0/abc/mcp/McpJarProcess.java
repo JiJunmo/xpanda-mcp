@@ -19,6 +19,8 @@ import java.util.Map;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.Future;
+import java.util.concurrent.BlockingQueue;
+import java.util.concurrent.LinkedBlockingQueue;
 import java.util.concurrent.TimeUnit;
 
 import static org.junit.jupiter.api.Assertions.*;
@@ -33,7 +35,7 @@ final class McpJarProcess {
 
     static String initialize() {
         return request("init", "initialize", Map.of(
-                "protocolVersion", "2024-11-05", "capabilities", Map.of(),
+                "protocolVersion", "2025-11-25", "capabilities", Map.of(),
                 "clientInfo", Map.of("name", "jar-regression", "version", "1")));
     }
 
@@ -42,16 +44,50 @@ final class McpJarProcess {
     }
 
     static Transcript run(Path directory, String... requests) throws Exception {
-        Process process = command(directory).start();
+        return run(directory, List.of(), requests);
+    }
+    static Transcript run(Path directory, List<String> javaOptions, String... requests) throws Exception {
+        return runWithEnvironment(directory, javaOptions, Map.of(), requests);
+    }
+    static Transcript runWithEnvironment(Path directory, List<String> javaOptions, Map<String, String> environment, String... requests) throws Exception {
+        ProcessBuilder builder = command(directory, javaOptions);
+        builder.environment().putAll(environment);
+        return runBuilder(builder, requests);
+    }
+    static Transcript runBuilder(ProcessBuilder builder, String... requests) throws Exception {
+        Process process = builder.start();
         ExecutorService readers = Executors.newFixedThreadPool(2);
         try {
-            Future<String> stdout = readers.submit(() -> readUtf8(process.getInputStream()));
+            BlockingQueue<String> received = new LinkedBlockingQueue<>();
+            Future<String> stdout = readers.submit(() -> {
+                StringBuilder all = new StringBuilder();
+                try (BufferedReader output = new BufferedReader(new InputStreamReader(process.getInputStream(),
+                        StandardCharsets.UTF_8.newDecoder().onMalformedInput(CodingErrorAction.REPORT)))) {
+                    String line;
+                    while ((line = output.readLine()) != null) {
+                        all.append(line).append('\n');
+                        received.add(line);
+                    }
+                }
+                return all.toString();
+            });
             Future<String> stderr = readers.submit(() -> readUtf8(process.getErrorStream()));
             try (OutputStreamWriter input = new OutputStreamWriter(
                     process.getOutputStream(), StandardCharsets.UTF_8)) {
                 for (String request : requests) {
                     input.write(request);
                     input.write('\n');
+                    input.flush();
+                    JsonObject message = null;
+                    try { message = JsonParser.parseString(request).getAsJsonObject(); }
+                    catch (RuntimeException ignored) { /* Malformed input tests expect SDK disconnection. */ }
+                    if (message != null && message.has("id")) {
+                        assertNotNull(received.poll(10, TimeUnit.SECONDS), "No response while stdin is open: " + request);
+                        if (message.has("method") && message.get("method").getAsString().equals("initialize")) {
+                            input.write("{\"jsonrpc\":\"2.0\",\"method\":\"notifications/initialized\"}\n");
+                            input.flush();
+                        }
+                    }
                 }
             }
             assertTrue(process.waitFor(15, TimeUnit.SECONDS), "MCP process did not exit after stdin EOF");
@@ -121,12 +157,16 @@ final class McpJarProcess {
         }
     }
 
-    private static ProcessBuilder command(Path directory) {
+    static ProcessBuilder command(Path directory) {
+        return command(directory, List.of());
+    }
+    private static ProcessBuilder command(Path directory, List<String> javaOptions) {
         // Force a non-UTF-8 default: the protocol must choose UTF-8 explicitly.
-        return new ProcessBuilder(System.getProperty("mcp.test.java"),
+        var args = new ArrayList<>(List.of(System.getProperty("mcp.test.java"),
                 "-Dfile.encoding=US-ASCII", "-Dstdout.encoding=US-ASCII",
-                "-jar", System.getProperty("mcp.test.jar"))
-                .directory(directory.toFile());
+                "-jar", System.getProperty("mcp.test.jar")));
+        args.addAll(1, javaOptions);
+        return new ProcessBuilder(args).directory(directory.toFile());
     }
 
     private static String readUtf8(InputStream stream) throws Exception {
@@ -168,11 +208,17 @@ final class McpJarProcess {
             return text(result);
         }
 
+        JsonObject data(Object id) {
+            return JsonParser.parseString(success(id)).getAsJsonObject().getAsJsonObject("data");
+        }
+
         private String text(JsonObject result) {
             assertFalse(result.getAsJsonArray("content").isEmpty());
             JsonObject content = result.getAsJsonArray("content").get(0).getAsJsonObject();
             assertEquals("text", content.get("type").getAsString());
-            return content.get("text").getAsString();
+            String text = content.get("text").getAsString();
+            if (result.has("structuredContent")) assertEquals(JsonParser.parseString(text), result.get("structuredContent"));
+            return text;
         }
     }
 }

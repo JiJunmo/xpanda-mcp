@@ -2,56 +2,78 @@
 
 `xpanda-mcp` 是一个基于鸿蒙反编译器项目 [xpanda](https://github.com/asmjmp0/xpanda) 扩展构建的 **Model Context Protocol (MCP)** 服务。
 
-该项目允许大语言模型（如 Claude, GPT）直接调用鸿蒙/ArkTS 反编译与分析引擎，对 `.hap`、`.hsp`、`.app` 包以及 raw `.abc` 二二进制文件进行自动化深度的反编译、交叉引用分析、元数据检索以及全局文本与符号搜索。
+该项目允许大语言模型调用鸿蒙/ArkTS 分析引擎，查询字节码、FakeCode 伪源码、交叉引用、元数据及文本/符号。支持 raw `.abc` 和 `.hap`/`.zip`；包含多个 ABC 时用 `abcEntry` 选择。每个进程维护一个活动项目，一次分析一个 ABC。
 
 ---
 
 ## 功能特性
 
-- **HAP 自动提取与解析**：直接加载 `.hap` 包，自动定位并解压其中的核心 `.abc` (ArkTS Bytecode) 二进制文件。
-- **高保真反编译与 Smali 还原**：支持将字节码一键反编译为伪 JavaScript (Fake JS) 代码，或者输出易读的 Smali 汇编格式。
-- **智能交叉引用 (Xrefs)**：
-  - **Class/Method/Field Xrefs**：自动建立全局调用图与数据流追踪。
-  - **ArkTS 动态特征感知**：支持对 `ldlazymodulevar`、基于字面量原型的动态调用（启发式算法）进行跟踪，解决传统静态分析工具在此类环境下的断层问题。
-- **继承链推导**：基于静态声明与字符串初始化特征，还原类与 Ability 的继承层次（如 `BaseUiAbility` -> `MainAbility`）。
-- **全局搜索引擎**：
-  - **符号搜索**：支持通过正则表达式在全球范围内查找类名、方法名或字段名。
-  - **文本搜索**：支持在全局字符串池（String Pool）及反编译字节码段中进行极速匹配。
+- **归档快照**：在内存中读取所选 ABC 和 Manifest，加载失败保留旧项目。
+- **伪源码与指令查询**：FakeCode 输出标记为 `pseudo`，指令文本标记为 `disassembly`，均支持按行续读。
+- **交叉引用**：返回引擎解析到的实体引用和字符串启发式证据，包含符号 ID 与方法内指令偏移。
+- **继承关系**：区分直接父子关系与字符串推测的父类候选。
+- **搜索与分页**：类名子串、符号正则、字符串使用和指令/模块文本搜索，提供稳定分页。
+- **分析诊断**：区分完整结果、部分失败和整体失败，并返回方法扫描覆盖统计。当前引擎能力不等同于完整调用图或数据流分析。
 
 ---
 
 ## MCP 工具列表 (Tools)
 
-本服务共向大语言模型暴露了 **14** 个专业的逆向分析工具：
+工具表由运行时注册信息生成，通过 `./gradlew :mcp:updateToolDocs` 更新；`verifyMcp` 会检查它是否过期。列表默认每页 50 条、最大 200 条；源码默认每页 50 行、最大 200 行。结果与分页示例见 [工具契约](docs/mcp-tool-contract.md)。
 
-### 1. 归档与项目加载 (Archive & Project)
-* `open_archive(path)`: 加载指定的 HAP/HSP 或 ABC 文件，在后台自动完成多达数万个类的全局索引构建与解包。
-* `get_project_tree()`: 返回该项目的包结构树，便于了解模块分布与类分布。
-* `get_manifest_info()`: 解析并格式化包内的 `module.json5` 或 `app.json5` 配置。
+<!-- MCP-TOOLS:START -->
 
-### 2. 反编译与源码查看 (Decompilation & Bytecode)
-* `get_class_source(className)`: 获取指定类（包含所有方法）的反编译伪 JS 源码。
-* `get_method_source(className, methodName)`: 获取指定方法的反编译伪 JS 源码。
-* `get_bytecode(className, methodName)`: 获取指定方法的原始字节码指令（Smali 汇编格式）。
-* `get_class_info(className)`: 快速列出类内定义的所有方法及其参数个数，不触发反编译。
+| 工具 | 必填参数 | 可选参数 | 注册描述 |
+| --- | --- | --- | --- |
+| `open_archive` | `path` | `abcEntry` | Load one ABC from ABC/HAP/ZIP; multiple entries require abcEntry. |
+| `get_project_tree` | 无 | `cursor`, `limit` | Page through class descriptors and stable entity IDs. |
+| `get_manifest_info` | 无 | 无 | Return the loaded module.json snapshot when available. |
+| `get_project_status` | 无 | 无 | Return active project identity and reference index state. |
+| `close_archive` | 无 | 无 | Release the active project and its indexes; safe when already closed. |
+| `get_class_source` | `className` | `maxLines`, `startLine` | Read FakeCode pseudo source by line; nextStartLine continues the result. |
+| `get_method_source` | `className`, `methodName` | `maxLines`, `signature`, `startLine` | Read a method's FakeCode pseudo source by line. |
+| `get_bytecode` | `className`, `methodName` | `maxLines`, `signature`, `startLine` | Read Ark disassembly by line; offsets and source kind are preserved. |
+| `get_class_info` | `className` | `cursor`, `limit` | Page through method IDs, names and argument counts for a class. |
+| `search_classes` | `keyword` | `cursor`, `limit` | Page class name and string usage matches. |
+| `search_symbol` | `namePattern` | `cursor`, `limit`, `type` | Page all matching class, method or field symbols using a regular expression. |
+| `search_text` | `query` | `cursor`, `limit`, `searchIn` | Page string, instruction or module text matches. comment returns UNSUPPORTED_FILTER. |
+| `get_xrefs_to_class` | `className` | `cursor`, `limit` | Page class references with source/target IDs, instruction positions and evidence. |
+| `get_xrefs_to_method` | `className`, `methodName` | `cursor`, `limit`, `signature` | Page method references and heuristic evidence; not a complete call graph. |
+| `get_xrefs_to_field` | `className`, `fieldName` | `cursor`, `limit` | Page field ID references with instruction positions. |
+| `get_inheritance_hierarchy` | `className` | `cursor`, `limit` | Page parent/child relations and heuristic parent candidates. |
 
-### 3. 全局分析与引用 (Global Analysis)
-* `get_xrefs_to_class(className)`: 查找有哪些类或方法引用了该类。
-* `get_xrefs_to_method(className, methodName)`: 查找该方法的调用者（含静态调用与动态字面量启发式匹配）。
-* `get_xrefs_to_field(className, fieldName)`: 查找有哪些方法读取或修改了该字段。
-* `get_inheritance_hierarchy(className)`: 还原该类的继承链（父类、子类列表）。
+<!-- MCP-TOOLS:END -->
 
-### 4. 搜索引擎 (Search Engine)
-* `search_classes(keyword)`: 快速模糊匹配包含指定关键字的类名。
-* `search_symbol(namePattern, type)`: 按照正则表达式在全局搜索匹配的类名、方法名、或字段名（支持 `class`、`method`、`field` 或 `all` 过滤）。
-* `search_text(query, searchIn)`: 全局文本特征搜索（可选择在 `string` 字符串字面量池中搜索、在 `code` 字节码指令文本中搜索，或全部搜索）。
+`className`、`methodName`、`fieldName` 可填返回的对应 ID。名称有歧义时返回候选 ID；`signature` 和 `searchIn=comment` 当前返回 `UNSUPPORTED_FILTER`。
+
+### 分层结构
+
+项目加载、源码/字节码查询、搜索和引用分析位于独立的 `analysis` 模块；MCP 模块负责 stdio 协议适配、输入校验和结果序列化。当前依赖方向为 `mcp -> analysis -> core`，GUI 不参与 MCP 运行时。
+
+协议版本自 `2025-06-18` 起提供 `outputSchema` 与 `structuredContent`，文本块同时包含相同 JSON。较旧版本仅返回 JSON 文本。所有工具统一返回 `status/projectId/data/diagnostics/coverage/error`；这取代此前的展示文本，客户端需要同步迁移。
+
+协议层使用官方 Java MCP SDK `2.0.1`，工具按项目、源码、搜索、引用四组注册。支持协商 `2024-11-05`、`2025-03-26`、`2025-06-18`、`2025-11-25`。SDK stdio 对非法 JSON 或空白行会关闭连接；调用方须完成初始化通知，并在收到所需响应后再关闭 stdin。参数校验、退出行为和当前取消限制见 [SDK 迁移记录](docs/mcp-sdk-migration.md)。
+
+执行层默认允许 16 个排队任务、30 秒查询预算，支持取消通知与独立状态查询。项目使用 64 MiB 结果缓存，工具结果默认限制为 64 KiB，过大时缩小页面并保留续读位置。缓存预算不等于进程内存上限，同步核心调用也不保证立即中断。配置、验证和冷/热查询测量见 [执行与资源控制](docs/mcp-resource-control.md)。发布门禁为 `./gradlew verifyMcp`，生成 Fat JAR、安装分发 ZIP、SHA-256 校验文件和运行时依赖清单。
 
 ---
 
 ## 运行环境与要求
 
-1. **Node.js**：请从 [nodejs.org](https://nodejs.org) 下载，并确保 `node` 命令已添加到系统环境变量中。
-2. **Java JDK 17+**：推荐使用 [GraalVM JDK](https://www.graalvm.org/)。
+1. **Java 17**：当前构建、独立 JAR 与客户端测试使用 Java 17。MCP 不要求安装 GraalVM 发行版。
+2. **Node.js**：当前 MCP 的 FakeCode、字节码、搜索与引用路径无需 Node。已有核心的 Node 简化路径需要可用的 `node`；运行 Inspector 客户端也需要 Node。
+
+## 使用 GUI 打开项目
+
+如果不使用 MCP，可以直接启动 Swing 图形界面：
+
+```bash
+./gradlew :gui:run --offline
+```
+
+启动后在窗口中选择 ABC 文件；也可以把 HAP/ZIP 中的 ABC 先解压出来再打开。当前 GUI 入口使用文件选择器，不接收命令行路径参数。双击左侧类树中的类即可查看反编译结果。GUI 依赖完整的 Java 17 桌面环境（macOS/Linux 需要可用的图形会话），与 MCP 的后台 JAR 相互独立。
+
+如果使用 IntelliJ IDEA，可运行主类 `jmp0.abc.gui.DecompilerMainForm`；Gradle 的 `gui:run` 会自动提供 GUI 所需依赖。
 
 ---
 
@@ -119,7 +141,15 @@
 ./gradlew :mcp:test --console=plain
 ```
 
+同时验证分析服务和 MCP：
+
+```bash
+./gradlew :analysis:test :mcp:test --console=plain
+```
+
 该任务会先构建独立 JAR，再通过标准输入输出验证工具调用、错误处理、UTF-8 编码和日志隔离。样例归档在临时目录生成，无需准备私人应用文件。
+
+测试同时使用官方 SDK 客户端调用独立 JAR，并验证耗时工具执行期间的协议响应和服务提供者打包。构建和测试统一使用 Java 17 工具链。
 
 工具当前行为与后续待修正项见 [MCP 回归基线](docs/mcp-regression-baseline.md)，分阶段实施方案见 [MCP 重构方案](docs/mcp-refactor-plan.md)。
 
